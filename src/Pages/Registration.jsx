@@ -19,6 +19,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   signInWithPopup,
   FacebookAuthProvider,
   GithubAuthProvider,
@@ -28,10 +29,10 @@ import {
 
 import facebook from "../assets/facebook.svg";
 import mobile from "../assets/mobile.svg";
-import gmail from "../assets//Gmail.svg";
+import gmail from "../assets/Gmail.svg";
 import github from "../assets/Github.svg";
 
-const Ragistration = () => {
+const Registration = () => {
   const auth = getAuth();
   const navigate = useNavigate();
 
@@ -164,23 +165,12 @@ const Ragistration = () => {
   };
 
   // 1. ALL STATES (Placed at top for Firebase)
-
-  // Unique ID for password input accessibility
   const outlinedPasswordId = useId();
-
-  // Password visibility toggle state
   const [showPassword, setShowPassword] = useState(false);
-
-  // Unique ID for confirm password input accessibility
   const outlinedConfirmPasswordId = useId();
-
-  // Confirm password visibility toggle state
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  // Loading state while registration is in progress
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Form field values state
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -190,15 +180,11 @@ const Ragistration = () => {
     dob: "",
   });
 
-  // Validation errors state
   const [errors, setErrors] = useState({});
 
   // 2. REGEX PATTERNS & HELPER FUNCTIONS
-
-  // Email regex pattern for basic format check
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // Validate password rules (min 8 chars, uppercase, lowercase, number, symbol)
   const validatePasswordStrength = (password) => {
     return [
       {
@@ -224,34 +210,27 @@ const Ragistration = () => {
     ];
   };
 
-  // Check whether all password rules are satisfied
   const isPasswordValid = (password) => {
     return validatePasswordStrength(password).every((rule) => rule.passed);
   };
 
   // 3. EVENT HANDLERS & SUBMIT FUNCTIONS
-
-  // Toggle password visibility
   const handleClickShowPassword = () => {
     setShowPassword((show) => !show);
   };
 
-  // Prevent button from stealing focus on mouse down
   const handleMouseDownPassword = (event) => {
     event.preventDefault();
   };
 
-  // Prevent default behavior on mouse up
   const handleMouseUpPassword = (event) => {
     event.preventDefault();
   };
 
-  // Toggle confirm password visibility
   const handleClickShowConfirmPassword = () => {
     setShowConfirmPassword((show) => !show);
   };
 
-  // Update form field value and clear error when typing or selecting
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
 
@@ -260,7 +239,7 @@ const Ragistration = () => {
     }
   };
 
-  // Handle form fields validation and register user with Firebase
+  // Handle form fields validation and register user with Firebase + Email Verification
   const handleSubmit = (e) => {
     e.preventDefault();
     const newErrors = {};
@@ -298,13 +277,11 @@ const Ragistration = () => {
 
     setErrors(newErrors);
 
-    // Stop if any validation error exists
     if (Object.keys(newErrors).length > 0) {
       toast.error("Please fix the errors in the form.");
       return;
     }
 
-    // Start loader on submit button
     setIsSubmitting(true);
 
     // Create user in Firebase Authentication
@@ -314,15 +291,23 @@ const Ragistration = () => {
       formData.password,
     )
       .then((userCredential) => {
-        // Signed up successfully
         const user = userCredential.user;
         console.log("User registered:", user);
-        navigate("/login");
+
+        // Send Email Verification from Firebase
+        sendEmailVerification(user)
+          .then(() => {
+            toast.success("Verification email sent! Please check your inbox.");
+          })
+          .catch((verificationError) => {
+            console.error("Verification email error:", verificationError);
+            toast.error("Failed to send verification email.");
+          });
 
         toast.success("Registration successful!");
         setIsSubmitting(false);
 
-        // Reset form after success
+        // Reset form and navigate to login
         setFormData({
           name: "",
           email: "",
@@ -331,23 +316,22 @@ const Ragistration = () => {
           confirmPassword: "",
           dob: "",
         });
+
+        setTimeout(() => {
+          navigate("/login");
+        }, 2000);
       })
       .catch((error) => {
-        // Handle Firebase error
         console.log(error.code, error.message);
         toast.error(error.message);
         setIsSubmitting(false);
       });
   };
 
-  // Check if confirm password does not match password
   const isConfirmMismatch =
     Boolean(formData.confirmPassword) &&
     formData.password !== formData.confirmPassword;
 
-  // 4. SHARED MUI STYLING HELPERS
-
-  // Shared MUI outlined field style matching the form fields
   const getMatchedFieldSx = (hasError) => ({
     width: "100%",
     margin: 0,
@@ -379,19 +363,13 @@ const Ragistration = () => {
     },
   });
 
-  // ==========================================
-  // 5. UI RENDER SECTION
-  // ==========================================
   return (
     <>
-      {/* Toast notification container */}
       <Toaster position="top-right" reverseOrder={false} />
 
       <div className="min-h-screen w-full flex bg-[#EFEFEF] font-sans overflow-x-hidden">
-        {/* Left column: registration form UI */}
         <div className="relative w-full lg:w-[54%] flex flex-col justify-center items-center px-6 py-10 sm:px-12 bg-linear-to-br from-[#F4F4F4] via-[#EFEFEF] to-[#E5E5E5] z-10">
           <div className="w-full max-w-135">
-            {/* Header */}
             <div className="text-center lg:pl-24 mb-8">
               <h1 className="text-3xl sm:text-4xl font-bold text-[#228B22] tracking-tight">
                 Registration
@@ -401,7 +379,6 @@ const Ragistration = () => {
               </p>
             </div>
 
-            {/* Form input fields */}
             <form
               onSubmit={handleSubmit}
               noValidate
@@ -461,7 +438,7 @@ const Ragistration = () => {
                 </div>
               </div>
 
-              {/* Gender selection with MUI Radio Buttons */}
+              {/* Gender selection */}
               <div className="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4 py-1">
                 <span className="sm:w-40 sm:pt-2 text-xs font-bold uppercase tracking-wider text-gray-800">
                   GENDER
@@ -473,7 +450,6 @@ const Ragistration = () => {
                     value={formData.gender}
                     onChange={(e) => handleChange("gender", e.target.value)}
                   >
-                    {/* Male radio button */}
                     <FormControlLabel
                       value="male"
                       disabled={isSubmitting}
@@ -493,8 +469,6 @@ const Ragistration = () => {
                         </span>
                       }
                     />
-
-                    {/* Female radio button */}
                     <FormControlLabel
                       value="female"
                       disabled={isSubmitting}
@@ -515,7 +489,6 @@ const Ragistration = () => {
                       }
                     />
                   </RadioGroup>
-
                   {errors.gender && (
                     <p className="mt-1 pl-1 text-xs font-medium text-red-600">
                       {errors.gender}
@@ -568,13 +541,7 @@ const Ragistration = () => {
                     />
                   </FormControl>
 
-                  {/* Password warning and requirement checklist */}
                   <div className="mt-1.5 pl-2 text-[11px] leading-relaxed text-amber-800">
-                    {/* <p className="font-semibold">
-                      Warning: Password must be at least 8 characters and
-                      contain at least one uppercase letter, one lowercase
-                      letter, one number, and one symbol.
-                    </p> */}
                     <ul className="mt-1 space-y-0.5">
                       {validatePasswordStrength(formData.password).map(
                         (rule) => (
@@ -651,7 +618,6 @@ const Ragistration = () => {
                     />
                   </FormControl>
 
-                  {/* Warning when confirm password does not match password */}
                   {isConfirmMismatch && (
                     <p className="mt-1.5 pl-2 text-[11px] font-semibold text-amber-800">
                       Warning: Confirm password does not match the password.
@@ -698,7 +664,7 @@ const Ragistration = () => {
                 </div>
               </div>
 
-              {/* Submit button with loader while submitting */}
+              {/* Submit button */}
               <div className="pt-4 flex flex-col sm:flex-row items-center justify-center lg:pl-36 gap-4">
                 <Button
                   type="submit"
@@ -716,8 +682,6 @@ const Ragistration = () => {
                 </Button>
               </div>
             </form>
-
-            {/* Footer login prompt */}
 
             <p className="mt-7 text-center lg:pl-36 text-xs sm:text-sm font-medium text-gray-900">
               Already have an Account?{" "}
@@ -832,44 +796,22 @@ const Ragistration = () => {
               </button>
             </div>
           )}
-
-          {/* Torn paper edge effect on desktop */}
-          <svg
-            className="hidden lg:block absolute top-0 -right-6 h-full w-7 text-[#EFEFEF] drop-shadow-[4px_0_4px_rgba(0,0,0,0.25)] pointer-events-none"
-            viewBox="0 0 24 800"
-            preserveAspectRatio="none"
-            fill="currentColor"
-          >
-            <path d="M0,0 L12,0 L16,18 L9,35 L18,54 L11,72 L15,90 L8,112 L19,135 L10,158 L16,180 L9,205 L17,228 L12,250 L20,275 L10,298 L16,322 L8,348 L18,372 L11,395 L15,420 L9,445 L19,470 L12,495 L17,520 L8,545 L16,570 L10,595 L18,620 L11,645 L15,670 L9,695 L19,720 L12,745 L16,772 L10,800 L0,800 Z" />
-          </svg>
         </div>
 
-        {/* Right column: landscape image hidden on mobile, visible on desktop */}
-        {/* Right column: landscape image with a large responsive logo overlay */}
+        {/* Right column: landscape image */}
         <div className="relative hidden lg:block lg:w-[46%]">
-          {/* Background landscape image */}
           <img
             src="https://images.unsplash.com/photo-1774816061821-b1cea7f5e915?q=80&w=1332&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
             alt="Landscape"
             className="h-full w-full object-cover"
           />
-
-          {/* Dark overlay so the logo stands out clearly on the image */}
           <div className="absolute inset-0 bg-black/25 pointer-events-none" />
-
-          {/* Large responsive logo centered over the image */}
           <div className="absolute inset-0 flex items-center justify-center p-6 pointer-events-none">
-            {/* Option 1: If you use a logo image file (replace src with your logo path) */}
             <img
               src={logo}
               alt="Brand Logo"
-              className="w-36 h-36 lg:w-40 lg:h-40 xl:w-52 xl:h-52 2xl:w-64 2xl:h-64 object-contain drop-shadow-xl"
+              className="w-36 h-36 lg:w-40 lg:h-40 xl:w-52 xl:h-52 2xl:h-64 2xl:w-64 object-contain drop-shadow-xl"
             />
-
-            {/* Option 2: If you want a large text/icon logo instead, use this and remove the img above */}
-            {/* <span className="text-4xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-extrabold tracking-wider text-white drop-shadow-lg text-center">
-      YOUR LOGO
-    </span> */}
           </div>
         </div>
       </div>
@@ -877,4 +819,4 @@ const Ragistration = () => {
   );
 };
 
-export default Ragistration;
+export default Registration;

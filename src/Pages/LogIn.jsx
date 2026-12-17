@@ -13,7 +13,7 @@ import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import CircularProgress from "@mui/material/CircularProgress";
 import logo from "../assets/Logo.png";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, } from "react-router-dom";
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -25,16 +25,19 @@ import {
   RecaptchaVerifier,
   signInWithPhoneNumber,
 } from "firebase/auth";
+import { useDispatch } from "react-redux";
+import { activeuser } from "../slices/activeuserSlice.js";
 
 import facebook from "../assets/facebook.svg";
 import mobile from "../assets/mobile.svg";
-import gmail from "../assets//Gmail.svg";
+import gmail from "../assets/Gmail.svg";
 import github from "../assets/Github.svg";
+
 
 const LogIn = () => {
   const navigate = useNavigate();
   const auth = getAuth();
-
+const dispatch = useDispatch();
   // Login with G-Mail
   const gmailProvider = new GoogleAuthProvider();
 
@@ -251,10 +254,13 @@ const LogIn = () => {
         trimmedEmail,
         formData.password,
       );
+
       console.log("Logged in user:", userCredential.user);
+      dispatch(activeuser(userCredential.user));
+      localStorage.setItem("activeuser", JSON.stringify(userCredential.user));
       toast.success("Logged in successfully!");
 
-      navigate("/home");
+      navigate("/dashboard");
     } catch (error) {
       console.error("Login error:", error.code, error.message);
 
@@ -482,7 +488,7 @@ const LogIn = () => {
             <p className="mt-7 text-center lg:pl-36 text-xs sm:text-sm font-medium text-gray-900">
               Don't have an Account?{" "}
               <Link
-                to="/"
+                to="/registration"
                 className="font-semibold text-[#228B22] hover:underline transition duration-200"
               >
                 Sign Up
