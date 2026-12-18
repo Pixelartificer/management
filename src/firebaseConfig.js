@@ -1,5 +1,5 @@
-
 import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDISQx2FOJ4CWsodoL4-0UsPuzghxc1YBI",
@@ -10,7 +10,10 @@ const firebaseConfig = {
   appId: "1:934265309298:web:970d13e7efa6e6b8445aeb"
 };
 
-
+// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
-export default firebaseConfig;
+// Initialize Firebase Authentication
+export const auth = getAuth(app);
+
+export default app;

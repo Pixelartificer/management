@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import  { useState, useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   MdDashboard,
@@ -10,10 +10,15 @@ import { FaFolderOpen, FaUser, FaUsers, FaUserPlus } from "react-icons/fa";
 import { TbLetterM } from "react-icons/tb";
 import { useSelector, useDispatch } from "react-redux";
 import { activeuser } from "../slices/activeuserSlice.js";
+import { auth } from "../firebaseConfig";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 
 const RoorLayout = () => {
+  
   // Track whether the sidebar is collapsed to icons only
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -23,11 +28,22 @@ const RoorLayout = () => {
   console.log(data);
 
   // Redirect unauthenticated users to the login page
-  useEffect(() => {
-    if (data == null) {
+useEffect(() => {
+  const unsubscribe = onAuthStateChanged(auth, (user) => {
+    if (user) {
+      dispatch(activeuser(user));
+    } else {
+      dispatch(activeuser(null));
       navigate("/login");
     }
-  }, [data, navigate]);
+
+    setIsAuthChecked(true);
+  });
+  
+
+  return () => unsubscribe();
+}, [dispatch, navigate]);
+
 
   // Navigation menu configuration
   const menuItems = [
@@ -39,10 +55,15 @@ const RoorLayout = () => {
   ];
 
   // Clear active user and redirect to login
-  const handleLogout = () => {
-    dispatch(activeuser(null));
-    navigate("/login");
-  };
+ const handleLogout = async () => {
+  await signOut(auth);
+  dispatch(activeuser(null));
+  navigate("/login");
+};
+
+if (!isAuthChecked) {
+  return <h2>Checking Authentication...</h2>;
+}
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "#f8fafc" }}>
@@ -162,7 +183,7 @@ const RoorLayout = () => {
           }}
         >
           {/* User profile preview */}
-          <div
+          {/* <div
             style={{
               display: "flex",
               alignItems: "center",
@@ -187,7 +208,56 @@ const RoorLayout = () => {
                 Lawrence
               </h1>
             )}
-          </div>
+          </div> */}
+
+          <div
+  style={{
+    display: "flex",
+    alignItems: "center",
+    justifyContent: isCollapsed ? "center" : "flex-start",
+    gap: "10px",
+    padding: "0 6px",
+  }}
+>
+<img
+  src={auth.currentUser?.photoURL || "/default.jpg"}
+  alt={auth.currentUser?.displayName || "User"}
+  style={{
+    width: "36px",
+    height: "36px",
+    borderRadius: "50%",
+    objectFit: "cover",
+    flexShrink: 0,
+  }}
+/>
+
+  {!isCollapsed && (
+    <div>
+      <h1
+        style={{
+          margin: 0,
+          fontSize: "15px",
+          fontWeight: 600,
+          color: "#0f172a",
+        }}
+      >
+        {auth.currentUser?.displayName || "User"}
+      </h1>
+
+      <p
+        style={{
+          margin: 0,
+          fontSize: "10px",
+          color: "#64748b",
+        }}
+      >
+        {auth.currentUser?.email || "No email"}
+      </p>
+    </div>
+  )}
+</div>
+
+          
 
           {/* Logout button */}
           <button

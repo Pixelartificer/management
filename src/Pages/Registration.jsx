@@ -24,7 +24,7 @@ import {
   FacebookAuthProvider,
   GithubAuthProvider,
   RecaptchaVerifier,
-  signInWithPhoneNumber,
+  signInWithPhoneNumber, updateProfile
 } from "firebase/auth";
 
 import facebook from "../assets/facebook.svg";
@@ -240,93 +240,206 @@ const Registration = () => {
   };
 
   // Handle form fields validation and register user with Firebase + Email Verification
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const newErrors = {};
+  // const handleSubmit = (e) => {
+  //   e.preventDefault();
+  //   const newErrors = {};
 
-    if (!formData.name.trim()) {
-      newErrors.name = "Please enter your name";
-    }
+  //   if (!formData.name.trim()) {
+  //     newErrors.name = "Please enter your name";
+  //   }
 
-    if (!formData.email.trim()) {
-      newErrors.email = "Please enter your email";
-    } else if (!emailRegex.test(formData.email.trim())) {
-      newErrors.email = "Please enter a valid email address";
-    }
+  //   if (!formData.email.trim()) {
+  //     newErrors.email = "Please enter your email";
+  //   } else if (!emailRegex.test(formData.email.trim())) {
+  //     newErrors.email = "Please enter a valid email address";
+  //   }
 
-    if (!formData.gender) {
-      newErrors.gender = "Please select your gender";
-    }
+  //   if (!formData.gender) {
+  //     newErrors.gender = "Please select your gender";
+  //   }
 
-    if (!formData.password.trim()) {
-      newErrors.password = "Please enter your password";
-    } else if (!isPasswordValid(formData.password)) {
-      newErrors.password =
-        "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.";
-    }
+  //   if (!formData.password.trim()) {
+  //     newErrors.password = "Please enter your password";
+  //   } else if (!isPasswordValid(formData.password)) {
+  //     newErrors.password =
+  //       "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.";
+  //   }
 
-    if (!formData.confirmPassword.trim()) {
-      newErrors.confirmPassword = "Please confirm your password";
-    } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match";
-    }
+  //   if (!formData.confirmPassword.trim()) {
+  //     newErrors.confirmPassword = "Please confirm your password";
+  //   } else if (formData.password !== formData.confirmPassword) {
+  //     newErrors.confirmPassword = "Passwords do not match";
+  //   }
 
-    if (!formData.dob.trim()) {
-      newErrors.dob = "Please enter your date of birth";
-    }
+  //   if (!formData.dob.trim()) {
+  //     newErrors.dob = "Please enter your date of birth";
+  //   }
 
-    setErrors(newErrors);
+  //   setErrors(newErrors);
 
-    if (Object.keys(newErrors).length > 0) {
-      toast.error("Please fix the errors in the form.");
-      return;
-    }
+  //   if (Object.keys(newErrors).length > 0) {
+  //     toast.error("Please fix the errors in the form.");
+  //     return;
+  //   }
 
-    setIsSubmitting(true);
+  //   setIsSubmitting(true);
 
-    // Create user in Firebase Authentication
-    createUserWithEmailAndPassword(
-      auth,
-      formData.email.trim(),
-      formData.password,
-    )
-      .then((userCredential) => {
-        const user = userCredential.user;
-        console.log("User registered:", user);
+  //   // Create user in Firebase Authentication
+  //   createUserWithEmailAndPassword(
+  //     auth,
+  //     formData.email.trim(),
+  //     formData.password,
+  //   )
+  //     .then((userCredential) => {
+  //       const user = userCredential.user;
+  //       console.log("User registered:", user);
 
-        // Send Email Verification from Firebase
-        sendEmailVerification(user)
-          .then(() => {
-            toast.success("Verification email sent! Please check your inbox.");
-          })
-          .catch((verificationError) => {
-            console.error("Verification email error:", verificationError);
-            toast.error("Failed to send verification email.");
-          });
+  //       // Send Email Verification from Firebase
+  //       sendEmailVerification(user)
+  //         .then(() => {
+  //           toast.success("Verification email sent! Please check your inbox.");
+            
+  //         })
+  //         .catch((verificationError) => {
+  //           console.error("Verification email error:", verificationError);
+  //           toast.error("Failed to send verification email.");
+  //         });
 
-        toast.success("Registration successful!");
-        setIsSubmitting(false);
+  //       toast.success("Registration successful!");
+  //       setIsSubmitting(false);
 
-        // Reset form and navigate to login
-        setFormData({
-          name: "",
-          email: "",
-          gender: "",
-          password: "",
-          confirmPassword: "",
-          dob: "",
-        });
+  //       // Reset form and navigate to login
+  //       setFormData({
+  //         name: "",
+  //         email: "",
+  //         gender: "",
+  //         password: "",
+  //         confirmPassword: "",
+  //         dob: "",
+  //       });
 
-        setTimeout(() => {
-          navigate("/login");
-        }, 2000);
-      })
-      .catch((error) => {
-        console.log(error.code, error.message);
-        toast.error(error.message);
-        setIsSubmitting(false);
+  //       setTimeout(() => {
+  //         navigate("/login");
+  //       }, 2000);
+  //     })
+  //     .catch((error) => {
+  //       console.log(error.code, error.message);
+  //       toast.error(error.message);
+  //       setIsSubmitting(false);
+  //     });
+  // };
+
+
+const handleSubmit = (e) => {
+  e.preventDefault();
+
+  const newErrors = {};
+
+  // Name Validation
+  if (!formData.name.trim()) {
+    newErrors.name = "Please enter your name";
+  }
+
+  // Email Validation
+  if (!formData.email.trim()) {
+    newErrors.email = "Please enter your email";
+  } else if (!emailRegex.test(formData.email.trim())) {
+    newErrors.email = "Please enter a valid email address";
+  }
+
+  // Gender Validation
+  if (!formData.gender) {
+    newErrors.gender = "Please select your gender";
+  }
+
+  // Password Validation
+  if (!formData.password.trim()) {
+    newErrors.password = "Please enter your password";
+  } else if (!isPasswordValid(formData.password)) {
+    newErrors.password =
+      "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a symbol.";
+  }
+
+  // Confirm Password Validation
+  if (!formData.confirmPassword.trim()) {
+    newErrors.confirmPassword = "Please confirm your password";
+  } else if (formData.password !== formData.confirmPassword) {
+    newErrors.confirmPassword = "Passwords do not match";
+  }
+
+  // Date of Birth Validation
+  if (!formData.dob.trim()) {
+    newErrors.dob = "Please enter your date of birth";
+  }
+
+  setErrors(newErrors);
+
+  // Stop if there are validation errors
+  if (Object.keys(newErrors).length > 0) {
+    toast.error("Please fix the errors in the form.");
+    return;
+  }
+
+  setIsSubmitting(true);
+
+  // Firebase Registration
+  createUserWithEmailAndPassword(
+    auth,
+    formData.email.trim(),
+    formData.password
+  )
+    .then((userCredential) => {
+      const user = userCredential.user;
+
+      console.log("User registered:", user);
+
+      // Update User Profile
+      return updateProfile(user, {
+        displayName: formData.name.trim(),
+        photoURL:
+          "https://png.pngtree.com/png-clipart/20250821/original/pngtree-boy-avatar-isolated-on-transparent-background-png-image_21653531.png",
+      }).then(() => {
+        // Send Email Verification
+        return sendEmailVerification(user);
       });
-  };
+    })
+    .then(() => {
+      toast.success("Registration successful! Verification email sent. Please check your inbox.");
+      navigate("/login");
+
+      // Reset Form
+      setFormData({
+        name: "",
+        email: "",
+        gender: "",
+        password: "",
+        confirmPassword: "",
+        dob: "",
+      });
+
+      setErrors({});
+
+      setIsSubmitting(false);
+
+      // Navigate to Login
+      setTimeout(() => {
+        navigate("/login");
+      }, 2000);
+    })
+    .catch((error) => {
+      console.log(error.code, error.message);
+
+      if (error.code === "auth/email-already-in-use") {
+        toast.error("Account already exists!");
+      } else {
+        toast.error(error.message);
+      }
+
+      setIsSubmitting(false);
+    });
+};
+
+
 
   const isConfirmMismatch =
     Boolean(formData.confirmPassword) &&
