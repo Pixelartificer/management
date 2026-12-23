@@ -13,10 +13,12 @@ import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import CircularProgress from "@mui/material/CircularProgress";
 import logo from "../assets/Logo.png";
-import { Link, useNavigate, } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   getAuth,
   signInWithEmailAndPassword,
+  signOut,
+  sendEmailVerification,
   sendPasswordResetEmail,
   GoogleAuthProvider,
   signInWithPopup,
@@ -33,11 +35,11 @@ import mobile from "../assets/mobile.svg";
 import gmail from "../assets/Gmail.svg";
 import github from "../assets/Github.svg";
 
-
 const LogIn = () => {
   const navigate = useNavigate();
   const auth = getAuth();
-const dispatch = useDispatch();
+  const dispatch = useDispatch();
+
   // Login with G-Mail
   const gmailProvider = new GoogleAuthProvider();
 
@@ -170,6 +172,8 @@ const dispatch = useDispatch();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [savePassword, setSavePassword] = useState(false);
+  const [showResendVerification, setShowResendVerification] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -216,6 +220,40 @@ const dispatch = useDispatch();
     }
   };
 
+  const handleResendVerification = async () => {
+    const trimmedEmail = formData.email.trim();
+
+    if (!trimmedEmail || !formData.password.trim()) {
+      toast.error("Please enter your email and password first.");
+      return;
+    }
+
+    setIsResending(true);
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        trimmedEmail,
+        formData.password,
+      );
+
+      if (userCredential.user.emailVerified) {
+        toast.success("Your email is already verified! You can log in.");
+        setShowResendVerification(false);
+        return;
+      }
+
+      await sendEmailVerification(userCredential.user);
+      await signOut(auth);
+      toast.success("Verification email resent! Please check inbox or spam.");
+    } catch (error) {
+      console.error("Resend verification error:", error.code, error.message);
+      toast.error(error.message || "Failed to resend verification email.");
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
 
@@ -247,6 +285,7 @@ const dispatch = useDispatch();
     }
 
     setIsSubmitting(true);
+    setShowResendVerification(false);
 
     try {
       const userCredential = await signInWithEmailAndPassword(
@@ -255,9 +294,20 @@ const dispatch = useDispatch();
         formData.password,
       );
 
-      console.log("Logged in user:", userCredential.user);
-      dispatch(activeuser(userCredential.user));
-      localStorage.setItem("activeuser", JSON.stringify(userCredential.user));
+      const user = userCredential.user;
+
+      if (!user.emailVerified) {
+        await signOut(auth);
+        setShowResendVerification(true);
+        toast.error(
+          "Please verify your email before logging in. Check inbox or spam.",
+        );
+        return;
+      }
+
+      console.log("Logged in user:", user);
+      dispatch(activeuser(user));
+      localStorage.setItem("activeuser", JSON.stringify(user));
       toast.success("Logged in successfully!");
 
       navigate("/dashboard");
@@ -464,6 +514,21 @@ const dispatch = useDispatch();
                       Forgot Password
                     </a>
                   </div>
+
+                  {showResendVerification && (
+                    <div className="mt-2 text-right">
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={isResending}
+                        className="text-xs font-semibold text-[#228B22] hover:underline cursor-pointer disabled:opacity-60"
+                      >
+                        {isResending
+                          ? "Resending verification..."
+                          : "Resend Verification Email"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -524,7 +589,7 @@ const dispatch = useDispatch();
             />
           </div>
 
-         {showPhoneBox && (
+          {showPhoneBox && (
             <div className="mt-3 w-full max-w-sm space-y-3 rounded-md border border-gray-300 bg-white p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-700">
@@ -599,7 +664,6 @@ const dispatch = useDispatch();
             </div>
           )}
         </div>
-        
       </div>
     </>
   );
