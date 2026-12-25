@@ -190,6 +190,10 @@ const MyProject = () => {
   const [showEditMemberPicker, setShowEditMemberPicker] = useState(false);
   const [editAttachments, setEditAttachments] = useState([]);
 
+  // Delete confirmation popup state.
+  const [projectToDelete, setProjectToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   // Project details ("Open board") popup state.
   const [activeBoardProject, setActiveBoardProject] = useState(null);
 
@@ -470,20 +474,40 @@ const MyProject = () => {
   };
 
   /**
-   * Deletes a project from Realtime Database if the current user is its owner.
+   * Opens the delete confirmation popup for the selected project (owner only).
    */
-  const handleDelete = (item) => {
+  const handleRequestDelete = (item) => {
     if (!isProjectOwner(item)) {
       toast.error("Only the project creator can delete this project.");
       return;
     }
+    setProjectToDelete(item);
+  };
 
-    remove(ref(db, "myproject/" + item.id)).then(() => {
+  /**
+   * Deletes a project from Realtime Database if the current user is its owner.
+   */
+  const handleDelete = async (item) => {
+    if (!item) return;
+    if (!isProjectOwner(item)) {
+      toast.error("Only the project creator can delete this project.");
+      setProjectToDelete(null);
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      await remove(ref(db, "myproject/" + item.id));
       if (activeBoardProject?.id === item.id) {
         setActiveBoardProject(null);
       }
+      setProjectToDelete(null);
       toast.success("Project Deleted");
-    });
+    } catch {
+      toast.error("Failed to delete project.");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   /**
@@ -652,7 +676,7 @@ const MyProject = () => {
 
                     {canEdit && (
                       <button
-                        onClick={() => handleDelete(item)}
+                        onClick={() => handleRequestDelete(item)}
                         aria-label="Delete project"
                         title="Delete project"
                         className="text-slate-400 hover:text-red-500 hover:bg-red-50 transition p-1.5 rounded-lg cursor-pointer"
@@ -746,6 +770,62 @@ const MyProject = () => {
           );
         })}
       </div>
+
+      {/* Delete Confirmation Popup */}
+      {projectToDelete && (
+        <div className="w-full h-screen bg-black/50 backdrop-blur-[2px] fixed top-0 left-0 z-50 flex justify-center items-center p-4">
+          <div className="relative w-full max-w-105 bg-white rounded-2xl p-6 shadow-2xl border border-red-200 flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                  <MdOutlineDelete className="text-2xl" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Delete Project?
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+
+              <RxCross2
+                onClick={() => !isDeleting && setProjectToDelete(null)}
+                className="text-xl text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+              />
+            </div>
+
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-slate-900">
+                "{projectToDelete.projecttitle}"
+              </span>
+              ?
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setProjectToDelete(null)}
+                className="py-2 px-4 border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-medium rounded-xl transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => handleDelete(projectToDelete)}
+                className="py-2 px-4 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-xl transition cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Create Project Modal */}
       {popup && (
