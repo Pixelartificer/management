@@ -197,6 +197,9 @@ const MyProject = () => {
   // Project details ("Open board") popup state.
   const [activeBoardProject, setActiveBoardProject] = useState(null);
 
+  // Attachment preview popup state inside Open board.
+  const [previewAttachment, setPreviewAttachment] = useState(null);
+
   // Member picker and selection state for the Create Project modal.
   const [usersList, setUsersList] = useState([]);
   const [selectedMembers, setSelectedMembers] = useState([]);
@@ -253,6 +256,52 @@ const MyProject = () => {
       return item.projectownerid === data.uid;
     }
     return false;
+  };
+
+  /**
+   * Resolves the usable URL of an attachment if available.
+   */
+  const getAttachmentUrl = (att) => att?.downloadURL || att?.previewUrl || "";
+
+  /**
+   * Opens an image inside the preview modal or opens a file in a new tab.
+   */
+  const handleViewAttachment = (att) => {
+    const fileUrl = getAttachmentUrl(att);
+    if (!fileUrl) {
+      toast.error(
+        "File preview unavailable. Enable Firebase Storage upload to store and view files.",
+      );
+      return;
+    }
+
+    if (att.category === "image") {
+      setPreviewAttachment({ ...att, url: fileUrl });
+    } else {
+      window.open(fileUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  /**
+   * Triggers a file download if a valid downloadURL/previewUrl exists.
+   */
+  const handleDownloadAttachment = (att) => {
+    const fileUrl = getAttachmentUrl(att);
+    if (!fileUrl) {
+      toast.error(
+        "Download unavailable. Enable Firebase Storage upload to download files.",
+      );
+      return;
+    }
+
+    const link = document.createElement("a");
+    link.href = fileUrl;
+    link.download = att.name || "download";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   /**
@@ -1132,37 +1181,61 @@ const MyProject = () => {
                 {Array.isArray(activeBoardProject.attachments) &&
                 activeBoardProject.attachments.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {activeBoardProject.attachments.map((att) => (
-                      <div
-                        key={att.id}
-                        className="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70"
-                      >
-                        {att.category === "image" && att.downloadURL ? (
-                          <img
-                            src={att.downloadURL}
-                            alt={att.name}
-                            className="w-10 h-10 rounded-lg object-cover shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-white border border-emerald-200 flex items-center justify-center text-[#228B22] shrink-0">
-                            {att.category === "image" ? (
-                              <FaImage />
+                    {activeBoardProject.attachments.map((att) => {
+                      const fileUrl = getAttachmentUrl(att);
+                      return (
+                        <div
+                          key={att.id}
+                          className="flex flex-col gap-2 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {att.category === "image" && fileUrl ? (
+                              <img
+                                src={fileUrl}
+                                alt={att.name}
+                                onClick={() => handleViewAttachment(att)}
+                                className="w-10 h-10 rounded-lg object-cover shrink-0 cursor-pointer hover:opacity-90 transition"
+                              />
                             ) : (
-                              <FaFileLines />
+                              <div className="w-10 h-10 rounded-lg bg-white border border-emerald-200 flex items-center justify-center text-[#228B22] shrink-0">
+                                {att.category === "image" ? (
+                                  <FaImage />
+                                ) : (
+                                  <FaFileLines />
+                                )}
+                              </div>
                             )}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-slate-800 truncate">
+                                {att.name}
+                              </p>
+                              <p className="text-[10px] text-slate-500">
+                                {formatFileSize(att.size)} •{" "}
+                                {fileUrl ? "Available" : "Pending Storage"}
+                              </p>
+                            </div>
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 truncate">
-                            {att.name}
-                          </p>
-                          <p className="text-[10px] text-slate-500">
-                            {formatFileSize(att.size)} •{" "}
-                            {att.downloadURL ? "Available" : "Pending Storage"}
-                          </p>
+
+                          {/* View & Download Actions */}
+                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-emerald-100">
+                            <button
+                              type="button"
+                              onClick={() => handleViewAttachment(att)}
+                              className="px-2.5 py-1 text-[11px] font-medium text-[#228B22] bg-white border border-emerald-200 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
+                            >
+                              View
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadAttachment(att)}
+                              className="px-2.5 py-1 text-[11px] font-medium text-white bg-[#228B22] hover:bg-[#1b6e1b] rounded-lg transition cursor-pointer"
+                            >
+                              Download
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500">
@@ -1221,6 +1294,54 @@ const MyProject = () => {
                 type="button"
                 onClick={() => setActiveBoardProject(null)}
                 className="py-2 px-5 bg-[#228B22] hover:bg-[#1b6e1b] text-white text-sm font-medium rounded-xl transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Attachment Image Preview Modal */}
+      {previewAttachment && (
+        <div
+          onClick={() => setPreviewAttachment(null)}
+          className="w-full h-screen bg-black/75 backdrop-blur-xs fixed top-0 left-0 z-60 flex justify-center items-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-3xl w-full bg-white rounded-2xl p-4 shadow-2xl flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+              <p className="text-sm font-semibold text-slate-800 truncate">
+                {previewAttachment.name}
+              </p>
+              <RxCross2
+                onClick={() => setPreviewAttachment(null)}
+                className="text-xl text-slate-500 hover:text-slate-800 cursor-pointer shrink-0"
+              />
+            </div>
+
+            <div className="flex justify-center bg-slate-100 rounded-xl overflow-hidden max-h-[65vh]">
+              <img
+                src={previewAttachment.url}
+                alt={previewAttachment.name}
+                className="max-h-[65vh] w-auto object-contain"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleDownloadAttachment(previewAttachment)}
+                className="py-1.5 px-4 bg-[#228B22] hover:bg-[#1b6e1b] text-white text-xs font-medium rounded-lg transition cursor-pointer"
+              >
+                Download
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewAttachment(null)}
+                className="py-1.5 px-4 border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-medium rounded-lg transition cursor-pointer"
               >
                 Close
               </button>
